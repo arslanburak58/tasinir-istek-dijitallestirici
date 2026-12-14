@@ -34,9 +34,15 @@ def _secret(name: str, default=None):
 
 # --- Anthropic / Vision ---
 ANTHROPIC_API_KEY = _secret("ANTHROPIC_API_KEY")
-VISION_MODEL = _secret("VISION_MODEL", "claude-sonnet-4-6")          # primary
-VISION_MODEL_FALLBACK = _secret("VISION_MODEL_FALLBACK", "claude-opus-4-8")  # hard-to-read pages
-VISION_MAX_TOKENS = int(_secret("VISION_MAX_TOKENS", "4096"))
+VISION_MODEL = _secret("VISION_MODEL", "claude-sonnet-5-5")          # primary
+VISION_MODEL_FALLBACK = _secret("VISION_MODEL_FALLBACK", "claude-opus-5-5")  # hard-to-read pages
+# Sonnet/Opus 5.5 always think (adaptive); thinking counts toward max_tokens,
+# so this must leave room for thinking + the JSON reply.
+VISION_MAX_TOKENS = int(_secret("VISION_MAX_TOKENS", "16000"))
+# Effort controls how much the model thinks (cost/latency vs. care).
+# low | medium | high | xhigh | max. Opus 5.5 defaults to medium if omitted.
+VISION_EFFORT = _secret("VISION_EFFORT", "medium")
+VISION_EFFORT_FALLBACK = _secret("VISION_EFFORT_FALLBACK", "high")
 
 # --- App access (optional). If set, users must enter this password. Lets you
 # share the URL without exposing your API credits to strangers. ---

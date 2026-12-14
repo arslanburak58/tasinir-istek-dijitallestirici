@@ -1,17 +1,23 @@
-"""Anthropic Vision extraction via tool use -> Pydantic. No free-text parsing.
+"""Anthropic Vision extraction via structured outputs -> Pydantic. No free-text parsing.
 
-Reads an image, sends it to the Messages API forcing the `tutanak_kaydet` tool,
-and validates the structured result. Hard-to-read pages fall back to the opus
-model. Unreadable fields are left blank with low confidence (no hallucination).
+Reads an image and sends it to the Messages API with `output_config.format`
+bound to the `Tutanak` JSON schema, then validates the result with Pydantic.
+(Sonnet/Opus 5.5 reject forced `tool_choice`, so structured outputs replace the
+old forced tool call.) Hard-to-read pages fall back to the opus model.
+Unreadable fields are left blank with low confidence (no hallucination).
 """
 import base64
 from pathlib import Path
 from typing import Optional, Union
 
 import anthropic
+from pydantic import ValidationError
 
 import config
-from core.schema import TUTANAK_TOOL, Tutanak
+from core.schema import Tutanak
+
+# JSON schema the API constrains the reply to (SDK makes it API-compatible).
+CIKTI_FORMATI = {"type": "json_schema", "schema": anthropic.transform_schema(Tutanak)}
 
 SISTEM_PROMPT = """Sen bir Taşınır İstek Belgesi tutanağını okuyorsun. Görüntü el yazısı \
 olabilir. SADECE gördüğünü çıkar, hiçbir şey uydurma. Okuyamadığın alanı boş bırak ve o \
@@ -40,7 +46,7 @@ satırı TAM OLARAK şu 5 ayrı kalem olur:
 4) koy=Merkez Acıpınar, malzeme_adi=Emiş çekvalfi, miktar=1, olcu_birimi=(boş)
 5) koy=Merkez Acıpınar, malzeme_adi=Sıvı Klor, miktar=25, olcu_birimi=kg
 
-Çıktıyı yalnızca verilen araç (tool) ile, JSON şemasına göre döndür. Her kalem için \
+Çıktıyı yalnızca verilen JSON şemasına göre döndür. Her kalem için \
 alan-bazlı güven (0.0-1.0) ekle; özellikle miktar ve köy adında emin değilsen düşük ver."""
 
 _MEDIA = {
@@ -61,13 +67,17 @@ def _media_type(name: str, override: Optional[str]) -> str:
     return _MEDIA.get(Path(name).suffix.lower(), "image/jpeg")
 
 
-def _extract_with_model(client, model: str, b64: str, media_type: str) -> Tutanak:
+def _extract_with_model(
+    client, model: str, b64: str, media_type: str, effort: str
+) -> Tutanak:
+    """One extraction call. Returns an empty Tutanak when the reply is unusable
+    (refusal, cut off at max_tokens, or JSON that fails validation) so the
+    caller's fallback logic can try the other model."""
     resp = client.messages.create(
         model=model,
         max_tokens=config.VISION_MAX_TOKENS,
         system=SISTEM_PROMPT,
-        tools=[TUTANAK_TOOL],
-        tool_choice={"type": "tool", "name": TUTANAK_TOOL["name"]},
+        output_config={"effort": effort, "format": CIKTI_FORMATI},
         messages=[{
             "role": "user",
             "content": [
@@ -77,10 +87,16 @@ def _extract_with_model(client, model: str, b64: str, media_type: str) -> Tutana
             ],
         }],
     )
-    for block in resp.content:
-        if block.type == "tool_use" and block.name == TUTANAK_TOOL["name"]:
-            return Tutanak.model_validate(block.input)
-    return Tutanak(kalemler=[])
+    if resp.stop_reason in ("refusal", "max_tokens"):
+        return Tutanak(kalemler=[])
+    # Read blocks by type: the reply may start with (empty) thinking blocks.
+    metin = next((b.text for b in resp.content if b.type == "text"), None)
+    if not metin:
+        return Tutanak(kalemler=[])
+    try:
+        return Tutanak.model_validate_json(metin)
+    except ValidationError:
+        return Tutanak(kalemler=[])
 
 
 def _dusuk_guven(t: Tutanak) -> bool:
@@ -111,11 +127,13 @@ def cikar(
     mt = _media_type(dosya_adi, media_type)
 
     client = _client()
-    sonuc = _extract_with_model(client, config.VISION_MODEL, b64, mt)
+    sonuc = _extract_with_model(client, config.VISION_MODEL, b64, mt, config.VISION_EFFORT)
 
     if fallback and config.VISION_MODEL_FALLBACK and _dusuk_guven(sonuc):
         try:
-            yedek = _extract_with_model(client, config.VISION_MODEL_FALLBACK, b64, mt)
+            yedek = _extract_with_model(
+                client, config.VISION_MODEL_FALLBACK, b64, mt, config.VISION_EFFORT_FALLBACK
+            )
             if yedek.kalemler and not _dusuk_guven(yedek):
                 return yedek
             # keep whichever has more items

@@ -43,7 +43,7 @@ pytest -q
 |-------|-----------|
 | `config.py` | Tüm varsayılanlar (model, KODU, birim, footer isimleri, eşikler) |
 | `core/schema.py` | Pydantic `Kalem`/`Tutanak` + tool-use JSON şeması |
-| `core/vision.py` | Anthropic Vision + tool use, opus fallback |
+| `core/vision.py` | Anthropic Vision + structured outputs (JSON şema), opus fallback |
 | `core/normalize.py` | rapidfuzz köy snap, birim normalize, köy bazında toplama |
 | `core/excel_writer.py` | openpyxl ile şablon klonlama + hücre haritası (pandas yok) |
 | `app.py` | Streamlit arayüzü (yalnızca UI) |

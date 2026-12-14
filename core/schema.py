@@ -1,5 +1,5 @@
-"""Structured extraction schema. Vision output is bound to this via tool use;
-never parse free text."""
+"""Structured extraction schema. Vision output is bound to this via structured
+outputs (`output_config.format`); never parse free text."""
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -24,35 +24,3 @@ class Tutanak(BaseModel):
 
     kalemler: list[Kalem] = Field(default_factory=list)
 
-
-# JSON schema for Anthropic tool use; keeps the model bound to the structure.
-TUTANAK_TOOL = {
-    "name": "tutanak_kaydet",
-    "description": "Taşınır İstek Belgesi'nden okunan tüm malzeme kalemlerini kaydet.",
-    "input_schema": {
-        "type": "object",
-        "properties": {
-            "kalemler": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "koy": {"type": "string"},
-                        "malzeme_adi": {"type": "string"},
-                        "miktar": {"type": "number"},
-                        "olcu_birimi": {"type": ["string", "null"]},
-                        "kodu": {"type": ["string", "null"]},
-                        "guven_koy": {"type": "number", "minimum": 0, "maximum": 1},
-                        "guven_malzeme": {"type": "number", "minimum": 0, "maximum": 1},
-                        "guven_miktar": {"type": "number", "minimum": 0, "maximum": 1},
-                    },
-                    "required": [
-                        "koy", "malzeme_adi", "miktar",
-                        "guven_koy", "guven_malzeme", "guven_miktar",
-                    ],
-                },
-            }
-        },
-        "required": ["kalemler"],
-    },
-}

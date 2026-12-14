@@ -1,5 +1,5 @@
 streamlit>=1.31
-anthropic>=0.40
+anthropic>=2.3
 openpyxl>=3.1
 pydantic>=2.6
 rapidfuzz>=3.6
