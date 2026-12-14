@@ -109,7 +109,9 @@ def koy_snap(ham: str) -> KoyEslesme:
 
 # Materials joined on one handwritten line: split " - ", " / ", ",", ";".
 # Dash/slash must be space-padded so compound words ("On-Off") are not split.
-_MALZEME_AYIRAC = re.compile(r"\s+[-–—/]\s+|\s*[,;]\s*")
+# A comma between two digits is a Turkish decimal ("5,5 Hp", "2,5 kg"), not a
+# separator: a comma splits only if it is not preceded or not followed by a digit.
+_MALZEME_AYIRAC = re.compile(r"\s+[-–—/]\s+|\s*;\s*|\s*(?:(?<!\d),|,(?!\d))\s*")
 
 
 def bol_kalemler(kalemler: list[Kalem]) -> list[Kalem]:

@@ -74,6 +74,21 @@ def test_bol_kalemler_bilesik_kelime_bolunmez():
     assert len(out) == 1 and out[0].malzeme_adi == "On-Off Vana"
 
 
+def test_bol_kalemler_ondalik_virgul_bolunmez():
+    # Gerçek belgeden: "4 Kw 5,5 Hp" iki kaleme bölünüyordu
+    k = Kalem(koy="Asfalt Plent", malzeme_adi="4 Kw 5,5 Hp Dalgıç pompa Motoru", miktar=1,
+              guven_koy=1.0, guven_malzeme=1.0, guven_miktar=1.0)
+    out = bol_kalemler([k])
+    assert [x.malzeme_adi for x in out] == ["4 Kw 5,5 Hp Dalgıç pompa Motoru"]
+
+
+def test_bol_kalemler_virgul_ayirac_hala_boler():
+    k = Kalem(koy="A", malzeme_adi="Pompa, 2,5 kg Klor,ORP;Akü", miktar=1,
+              guven_koy=1.0, guven_malzeme=1.0, guven_miktar=1.0)
+    out = bol_kalemler([k])
+    assert [x.malzeme_adi for x in out] == ["Pompa", "2,5 kg Klor", "ORP", "Akü"]
+
+
 def test_koy_snap_bilinen():
     # 'gaziköy' kaynak dosyada sekme adı olarak var -> tam eşleşme
     es = normalize.koy_snap("Gaziköy")
